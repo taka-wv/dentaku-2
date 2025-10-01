@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>電卓</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+
+        .calculator {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            padding: 25px;
+            width: 320px;
+        }
+
+        .display {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: right;
+            font-size: 2.5em;
+            color: #2c3e50;
+            min-height: 70px;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        button {
+            padding: 20px;
+            font-size: 1.3em;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .number, .decimal {
+            background: #e8eaf6;
+            color: #2c3e50;
+        }
+
+        .number:hover, .decimal:hover {
+            background: #c5cae9;
+        }
+
+        .operator {
+            background: #90caf9;
+            color: #ffffff;
+        }
+
+        .operator:hover {
+            background: #64b5f6;
+        }
+
+        .equals {
+            background: #66bb6a;
+            color: #ffffff;
+        }
+
+        .equals:hover {
+            background: #4caf50;
+        }
+
+        .clear {
+            background: #ef5350;
+            color: #ffffff;
+        }
+
+        .clear:hover {
+            background: #e53935;
+        }
+
+        .ac {
+            background: #ff7043;
+            color: #ffffff;
+        }
+
+        .ac:hover {
+            background: #ff5722;
+        }
+
+        .zero {
+            grid-column: span 2;
+        }
+    </style>
+</head>
+<body>
+    <div class="calculator">
+        <div class="display" id="display">0</div>
+        <div class="buttons">
+            <button class="ac" onclick="allClear()">AC</button>
+            <button class="clear" onclick="clearLast()">C</button>
+            <button class="operator" onclick="setOperator('÷')">÷</button>
+            <button class="operator" onclick="setOperator('×')">×</button>
+            
+            <button class="number" onclick="appendNumber('7')">7</button>
+            <button class="number" onclick="appendNumber('8')">8</button>
+            <button class="number" onclick="appendNumber('9')">9</button>
+            <button class="operator" onclick="setOperator('-')">−</button>
+            
+            <button class="number" onclick="appendNumber('4')">4</button>
+            <button class="number" onclick="appendNumber('5')">5</button>
+            <button class="number" onclick="appendNumber('6')">6</button>
+            <button class="operator" onclick="setOperator('+')">+</button>
+            
+            <button class="number" onclick="appendNumber('1')">1</button>
+            <button class="number" onclick="appendNumber('2')">2</button>
+            <button class="number" onclick="appendNumber('3')">3</button>
+            <button class="equals" onclick="calculate()">=</button>
+            
+            <button class="number zero" onclick="appendNumber('0')">0</button>
+            <button class="decimal" onclick="appendDecimal()">.</button>
+        </div>
+    </div>
+
+    <script>
+        let expression = '';
+        let currentValue = '0';
+        let waitingForOperand = false;
+
+        // キーボード入力のイベントリスナーを追加
+        document.addEventListener('keydown', function(event) {
+            const key = event.key;
+            
+            // 数字キー
+            if (key >= '0' && key <= '9') {
+                appendNumber(key);
+            }
+            // 演算子キー
+            else if (key === '+') {
+                setOperator('+');
+            }
+            else if (key === '-') {
+                setOperator('-');
+            }
+            else if (key === '*') {
+                setOperator('×');
+            }
+            else if (key === '/') {
+                event.preventDefault();
+                setOperator('÷');
+            }
+            // 小数点
+            else if (key === '.') {
+                appendDecimal();
+            }
+            // Enter または = で計算
+            else if (key === 'Enter' || key === '=') {
+                event.preventDefault();
+                calculate();
+            }
+            // Escape または Delete で AC
+            else if (key === 'Escape' || key === 'Delete') {
+                allClear();
+            }
+            // Backspace で C
+            else if (key === 'Backspace') {
+                event.preventDefault();
+                clearLast();
+            }
+        });
+
+        function formatNumber(numStr) {
+            const parts = numStr.split('.');
+            const integerPart = parts[0].replace(/,/g, '');
+            const decimalPart = parts[1];
+
+            const formattedInteger = parseInt(integerPart).toLocaleString('ja-JP');
+            
+            if (decimalPart !== undefined) {
+                return formattedInteger + '.' + decimalPart;
+            } else {
+                return formattedInteger;
+            }
+        }
+
+        function updateDisplay() {
+            const display = document.getElementById('display');
+            
+            if (expression === '') {
+                display.textContent = formatNumber(currentValue);
+            } else {
+                // 式全体を表示（最後の数値をフォーマット）
+                const parts = expression.split(/([+\-×÷])/);
+                let formattedExpression = '';
+                
+                for (let i = 0; i < parts.length; i++) {
+                    const part = parts[i].trim();
+                    if (part === '+' || part === '-' || part === '×' || part === '÷') {
+                        formattedExpression += ' ' + part + ' ';
+                    } else if (part !== '') {
+                        formattedExpression += formatNumber(part);
+                    }
+                }
+                
+                // 現在入力中の数値を追加
+                if (currentValue !== '') {
+                    if (formattedExpression !== '') {
+                        formattedExpression += formatNumber(currentValue);
+                    } else {
+                        formattedExpression = formatNumber(currentValue);
+                    }
+                }
+                
+                display.textContent = formattedExpression;
+            }
+        }
+
+        function appendNumber(num) {
+            if (waitingForOperand) {
+                currentValue = num;
+                waitingForOperand = false;
+            } else {
+                if (currentValue === '0') {
+                    currentValue = num;
+                } else {
+                    currentValue += num;
+                }
+            }
+            updateDisplay();
+        }
+
+        function appendDecimal() {
+            if (waitingForOperand) {
+                currentValue = '0.';
+                waitingForOperand = false;
+            } else if (!currentValue.includes('.')) {
+                currentValue += '.';
+            }
+            updateDisplay();
+        }
+
+        function setOperator(op) {
+            if (currentValue !== '') {
+                expression += currentValue + ' ' + op + ' ';
+                currentValue = '';
+                waitingForOperand = true;
+            } else if (expression !== '') {
+                // 最後の演算子を置き換え
+                expression = expression.replace(/[+\-×÷]\s*$/, op + ' ');
+            }
+            updateDisplay();
+        }
+
+        function calculate() {
+            if (expression === '' || currentValue === '') {
+                return;
+            }
+
+            // 式を完成させる
+            const fullExpression = expression + currentValue;
+            
+            // 演算子を JavaScript で評価できる形に変換
+            let evalExpression = fullExpression
+                .replace(/×/g, '*')
+                .replace(/÷/g, '/')
+                .replace(/−/g, '-')
+                .replace(/,/g, '');
+
+            try {
+                const result = eval(evalExpression);
+                currentValue = result.toString();
+                expression = '';
+                waitingForOperand = false;
+                updateDisplay();
+            } catch (e) {
+                currentValue = 'Error';
+                expression = '';
+                updateDisplay();
+            }
+        }
+
+        function clearLast() {
+            if (currentValue.length > 1) {
+                currentValue = currentValue.slice(0, -1);
+            } else if (currentValue !== '0' && currentValue !== '') {
+                currentValue = '0';
+            } else if (expression !== '') {
+                // 式から最後の文字を削除
+                expression = expression.slice(0, -1);
+                // もし演算子の後ろのスペースなら、さらに削除
+                if (expression.endsWith(' ')) {
+                    expression = expression.slice(0, -1);
+                }
+                // もし演算子なら、さらに削除
+                if (expression.match(/[+\-×÷]$/)) {
+                    expression = expression.slice(0, -1).trim();
+                    // 最後の数値を currentValue に戻す
+                    const parts = expression.split(/([+\-×÷])/);
+                    if (parts.length > 0) {
+                        currentValue = parts[parts.length - 1].trim();
+                        expression = expression.slice(0, -(currentValue.length));
+                        expression = expression.trim();
+                    }
+                }
+            }
+            updateDisplay();
+        }
+
+        function allClear() {
+            currentValue = '0';
+            expression = '';
+            waitingForOperand = false;
+            updateDisplay();
+        }
+
+        updateDisplay();
+    </script>
+</body>
+</html>
